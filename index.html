@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Greeting</title>
+  <!-- Tailwind CSS for responsive layout utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Crisp monospace font for the retro terminal aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-color: rgb(243, 230, 191);
+      --text-color: rgb(10, 22, 68);
+      --muted-color: rgba(10, 22, 68, 0.62);
+      --accent-color: rgb(199, 27, 82);
+      --accent-glow: rgba(199, 27, 82, 0.18);
+      --surface-color: rgba(255, 250, 232, 0.82);
+      --border-color: rgba(10, 22, 68, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Smooth page-level fade transition for navigating to framework.html */
+    #app-container {
+      transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      opacity: 1;
+    }
+
+    #app-container.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Responsive ASCII art scaling so it never overflows or wraps awkwardly on phones */
+    .ascii-art {
+      font-size: clamp(0.62rem, 2.8vw, 1.05rem);
+      line-height: 1.25;
+      white-space: pre;
+      letter-spacing: 0.02em;
+      color: var(--text-color);
+      text-shadow: 0 5px 18px rgba(10, 22, 68, 0.10);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      user-select: none;
+    }
+
+    .ascii-art.changing {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+
+    /* Subtle idle breathing animation for the character */
+    @keyframes floatIdle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .ascii-wrapper {
+      animation: floatIdle 4s ease-in-out infinite;
+    }
+
+    /* Speech bubble styling */
+    .speech-bubble {
+      position: relative;
+      background: var(--surface-color);
+      border: 1px solid var(--border-color);
+      color: var(--text-color);
+      box-shadow: 0 8px 30px rgba(10, 22, 68, 0.09), 0 0 24px var(--accent-glow);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    /* Little downward pointer triangle on the speech bubble */
+    .speech-bubble::after {
+      content: '';
+      position: absolute;
+      bottom: -7px;
+      left: 50%;
+      transform: translateX(-50%) rotate(45deg);
+      width: 12px;
+      height: 12px;
+      background: var(--surface-color);
+      border-right: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    /* Typewriter cursor blink */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .cursor {
+      display: inline-block;
+      width: 0.55ch;
+      height: 1.05em;
+      background-color: var(--accent-color);
+      vertical-align: text-bottom;
+      margin-left: 3px;
+      animation: blink 0.9s infinite;
+    }
+
+    /* Interactive response button fade/pop transition */
+    .response-btn {
+      color: var(--bg-color);
+      background: var(--text-color);
+      border-color: rgba(10, 22, 68, 0.25);
+      transition:
+        opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+    }
+
+    .response-btn.hidden-state {
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+      pointer-events: none;
+    }
+
+    .response-btn.visible-state {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .response-btn:hover {
+      background: var(--accent-color);
+      color: #fffaf0;
+      border-color: var(--accent-color);
+      box-shadow: 0 0 20px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+
+    .response-btn:active {
+      transform: translateY(0) scale(0.97);
+    }
+
+    /* Simulated framework.html firework overlay (for live previewing) */
+    #firework-overlay {
+      transition: opacity 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="flex items-center justify-center min-h-screen w-full p-4">
+
+  <!-- Main Centered Stage -->
+  <main
+    id="app-container"
+    class="relative flex flex-col items-center justify-center w-full max-w-md mx-auto text-center gap-6 sm:gap-8"
+  >
+    <!-- 1. Speech Bubble / Dialogue Area -->
+    <div class="w-full flex justify-center min-h-[3.75rem] items-end">
+      <div
+        id="speech-bubble"
+        class="speech-bubble rounded-2xl px-5 py-3 sm:px-6 sm:py-3.5 max-w-[90vw]"
+      >
+        <p class="text-sm sm:text-base font-medium tracking-wide min-h-[1.5rem] flex items-center justify-center">
+          <span id="dialogue-text"></span><span id="typing-cursor" class="cursor"></span>
+        </p>
+      </div>
+    </div>
+
+    <!-- 2. ASCII Character Display -->
+    <div class="ascii-wrapper flex items-center justify-center w-full overflow-hidden py-1">
+      <!--
+        ====================================================================
+        PASTE YOUR OWN ASCII CHARACTER INSIDE THE <pre> TAG BELOW.
+        Tip: Keep lines under ~32 characters wide for the best phone look.
+        ====================================================================
+      -->
+      <pre id="ascii-character" class="ascii-art text-left" aria-live="polite">
+
+           /\_/\
+          ( o.o )
+           > ^ <
+
+      </pre>
+    </div>
+
+    <!-- 3. Action Button Area (Reserved height prevents the character from jumping) -->
+    <div class="min-h-[3.75rem] w-full flex items-center justify-center">
+      <button
+        id="response-button"
+        type="button"
+        class="response-btn hidden-state px-7 py-3 rounded-xl border text-sm sm:text-base font-medium cursor-pointer focus:outline-none min-w-[140px]"
+      >
+        <!-- Button label is injected dynamically by JS -->
+      </button>
+    </div>
+
+    <!-- Subtle Preview Mode Toggle (So you can test without leaving this page) -->
+
+  </main>
+
+  <!--
+    Simulated framework.html Overlay (Only shown when Preview Mode is checked).
+    Demonstrates the 5-second firework ASCII sequence & automatic return to index.html.
+  -->
+
+
+  <script>
+    /**
+     * ========================================================================
+     * DIALOGUE SEQUENCE CONFIGURATION
+     * Add, remove, or edit steps easily in this array.
+     *
+     * Each step supports:
+     *   - text:       What the ASCII character says.
+     *   - buttonText: What appears on the button 1 second after text finishes.
+     *   - action:     (Optional) Custom function to run when the button is clicked.
+     * ========================================================================
+     */
+    // Add your own cat designs here. Each item is one complete ASCII drawing.
+    // The character changes to the matching design whenever a new dialogue starts.
+    const catVariations = [
+      `           /\\_/\\
+          ( o.o )
+           >   <`,
+      `           /\\_/\\
+          ( -.- )
+           /   \\`,
+      `           /\\_/\\
+          ( ^.^ )
+          (")(")`,
+      `           /\\_/\\
+          ( ^.^ )
+          / >🍪`,
+      `          /\_/\\
+         ( •.• )
+          (")_(")`
+    ];
+
+    // catIndex is optional. If omitted, the cats cycle in order automatically.
+    // 1. Before the firework
+        const introDialogueSteps = [
+          {
+            text: "Hello!",
+            buttonText: "Hello!",
+            catIndex: 0
+          },
+          {
+            text: "I'm a cat",
+            buttonText: "Cool!",
+            catIndex: 2
+          },
+          {
+            text: "Today is your birthday?",
+            buttonText: "Yes!",
+            catIndex: 0
+          },
+          {
+            text: "Amazing!",
+            buttonText: "Thank you!",
+            catIndex: 2
+          },
+          {
+            text: "Happy birthday!",
+            buttonText: "Thank you!",
+            catIndex: 2
+          },
+          {
+            text: "I have a gift for you!",
+            buttonText: "Can I see it?",
+            catIndex: 1
+          },
+          {
+            text: "Sure! it's a firework!",
+            buttonText: "OK!",
+            catIndex: 2,
+            action: () => goToFrameworkPage()
+          }
+        ];
+
+        // 2. After the firework ends (customize these questions however you want)
+        const afterFireworkSteps = [
+          {
+            text: "Did you like the firework?",
+            buttonText: "Yes!",
+            catIndex: 2
+          },
+          {
+            text: "I knew it! Want a cookie?",
+            buttonText: "Sure!",
+            catIndex: 3
+          },
+          {
+            text: "Enjoy your birthday!",
+            buttonText: "Replay firework",
+            catIndex: 2,
+            action: () => goToFrameworkPage()
+          }
+        ];
+
+        // Check if we're returning from firework.html?stage=after
+        const urlParams = new URLSearchParams(window.location.search);
+        const dialogueSteps = urlParams.get('stage') === 'after'
+          ? afterFireworkSteps
+          : introDialogueSteps;
+
+
+    const TYPE_SPEED_MS = 55;
+    const BUTTON_DELAY_MS = 500;
+
+    // DOM References
+    const appContainer = document.getElementById('app-container');
+    const dialogueTextEl = document.getElementById('dialogue-text');
+    const asciiCharacterEl = document.getElementById('ascii-character');
+    const responseButton = document.getElementById('response-button');
+    const previewModeToggle = document.getElementById('preview-mode-toggle');
+    const fireworkOverlay = document.getElementById('firework-overlay');
+    const fireworkAscii = document.getElementById('firework-ascii');
+    const returnCountdown = document.getElementById('return-countdown');
+
+    // Internal State
+    let currentStepIndex = 0;
+    let typingTimer = null;
+    let buttonTimer = null;
+
+    /**
+     * Clears any active timers to prevent overlapping animations on fast clicks.
+     */
+    function clearAllTimers() {
+      if (typingTimer) clearInterval(typingTimer);
+      if (buttonTimer) clearTimeout(buttonTimer);
+      typingTimer = null;
+      buttonTimer = null;
+    }
+
+    /**
+     * Hides the response button immediately.
+     */
+    function hideButton() {
+      responseButton.classList.remove('visible-state');
+      responseButton.classList.add('hidden-state');
+    }
+
+    /**
+     * Reveals the response button with a smooth fade/pop-in.
+     */
+    function showButton(label) {
+      responseButton.textContent = label;
+      responseButton.classList.remove('hidden-state');
+      responseButton.classList.add('visible-state');
+    }
+
+    /**
+     * Types out the current step's dialogue line character by character,
+     * then waits BUTTON_DELAY_MS (1 second) before showing the button.
+     */
+    function runStep(index) {
+      clearAllTimers();
+      hideButton();
+
+      const step = dialogueSteps[index];
+      if (!step) return;
+
+      dialogueTextEl.textContent = '';
+
+      // Change the ASCII cat as the next message begins.
+      const selectedCatIndex = Number.isInteger(step.catIndex)
+        ? step.catIndex
+        : index % catVariations.length;
+      const nextCat = catVariations[selectedCatIndex] ?? catVariations[index % catVariations.length];
+
+      asciiCharacterEl.classList.add('changing');
+      setTimeout(() => {
+        asciiCharacterEl.textContent = nextCat;
+        asciiCharacterEl.classList.remove('changing');
+      }, 180);
+
+      let charIndex = 0;
+
+      typingTimer = setInterval(() => {
+        dialogueTextEl.textContent += step.text.charAt(charIndex);
+        charIndex++;
+
+        if (charIndex >= step.text.length) {
+          clearInterval(typingTimer);
+          typingTimer = null;
+
+          // Wait 1 second after the text finishes showing, then pop in the button
+          buttonTimer = setTimeout(() => {
+            showButton(step.buttonText);
+          }, BUTTON_DELAY_MS);
+        }
+      }, TYPE_SPEED_MS);
+    }
+
+    /**
+     * Handles clicking the response button:
+     * Immediately hides the button and advances to the next step or custom action.
+     */
+    responseButton.addEventListener('click', () => {
+      const currentStep = dialogueSteps[currentStepIndex];
+      hideButton();
+
+      if (typeof currentStep.action === 'function') {
+        currentStep.action();
+        return;
+      }
+
+      if (currentStepIndex < dialogueSteps.length - 1) {
+        currentStepIndex++;
+        // Brief pause before the new line starts typing
+        setTimeout(() => runStep(currentStepIndex), 250);
+      }
+    });
+
+    /**
+     * Smoothly fades out index.html and transitions to framework.html.
+     */
+    function goToFrameworkPage() {
+      appContainer.classList.add('fade-out');
+
+      setTimeout(() => {
+
+          // =================================================================
+          // PRODUCTION NAVIGATION:
+          // Uncheck "Simulate framework.html in preview" (or remove the
+          // if/else above) so your local file redirects directly:
+          // =================================================================
+          window.location.href = 'firework.html';
+
+      }, 800); // Matches the CSS opacity transition duration (0.8s)
+    }
+
+    /**
+     * Plays a simple ASCII firework animation for the preview overlay,
+     * then counts down 5 seconds and smoothly returns to index.html state.
+     */
+    function startSimulatedFirework() {
+      const frames = [
+        "       .\n       |\n       |\n       ^",
+        "       .\n      \\|/\n     --*--\n      /|\\",
+        "     \\ | /\n   --  *  --\n     / | \\\n   .   *   .",
+        "  *   \\|/   *\n    .  *  .\n  *   /|\\   *\n    '  '  '"
+      ];
+
+      fireworkOverlay.classList.remove('pointer-events-none');
+      fireworkOverlay.style.opacity = '1';
+
+      let frameIdx = 0;
+      fireworkAscii.textContent = frames[0];
+
+      const frameInterval = setInterval(() => {
+        frameIdx = (frameIdx + 1) % frames.length;
+        fireworkAscii.textContent = frames[frameIdx];
+      }, 450);
+
+      let secondsLeft = 5;
+      returnCountdown.textContent = `Returning to index.html in ${secondsLeft}s...`;
+
+      const countdownInterval = setInterval(() => {
+        secondsLeft--;
+        if (secondsLeft > 0) {
+          returnCountdown.textContent = `Returning to index.html in ${secondsLeft}s...`;
+        } else {
+          clearInterval(countdownInterval);
+          clearInterval(frameInterval);
+
+          // Fade out overlay and reset index.html back to Step 1
+          fireworkOverlay.style.opacity = '0';
+          fireworkOverlay.classList.add('pointer-events-none');
+
+          setTimeout(() => {
+            currentStepIndex = 0;
+            appContainer.classList.remove('fade-out');
+            runStep(0);
+          }, 800);
+        }
+      }, 1000);
+    }
+
+    // Start the conversation as soon as the page loads
+    window.addEventListener('DOMContentLoaded', () => {
+      runStep(0);
+    });
+  </script>
+
+</body>
+</html>

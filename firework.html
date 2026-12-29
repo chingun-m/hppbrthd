@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8s Slow & Bold ASCII Fireworks</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: rgb(243, 230, 191); /* Warm cream background */
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ascii-canvas {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 24px;       /* Larger text */
+      line-height: 22px;     /* Tighter vertical spacing for rounder bursts */
+      font-weight: 900;
+      /* Subtle stroke effect makes monospace glyphs noticeably bolder without becoming blocks */
+      text-shadow: 0.6px 0 0 currentColor, -0.6px 0 0 currentColor;
+      white-space: pre;
+      user-select: none;
+      pointer-events: none;
+      transition: opacity 0.6s ease-out;
+    }
+  </style>
+</head>
+<body>
+    <script>
+      setTimeout(() => { document.body.style.transition = 'opacity 0.8s'; document.body.style.opacity = '0'; setTimeout(() => window.location.href = 'index.html?stage=after', 800); }, 6500);
+    </script>
+  <pre id="ascii-canvas"></pre>
+
+  <script>
+    const DURATION_MS = 8000;
+    const COLS = 74;
+    const ROWS = 30;
+    const GRAVITY = 0.015;
+    const DRAG = 0.972;
+
+    const COLORS = [
+      "rgb(10, 22, 68)",   // Deep Navy
+      "rgb(199, 27, 82)"   // Crimson Rose
+    ];
+
+    // Heavy-to-light non-block characters
+    const SPARK_CHARS = ["@", "#", "%", "*", "+", ":", "."];
+    const display = document.getElementById("ascii-canvas");
+
+    let rockets = [];
+    let particles = [];
+    let startTime = null;
+    let lastTimestamp = null;
+    let lastSpawn = 0;
+
+    function randomRange(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function spawnRocket() {
+      rockets.push({
+        x: randomRange(COLS * 0.2, COLS * 0.8),
+        y: ROWS - 1,
+        vx: randomRange(-0.12, 0.12),
+        vy: randomRange(-0.62, -0.48),
+        targetY: randomRange(ROWS * 0.22, ROWS * 0.42),
+        color: COLORS[Math.floor(Math.random() * COLORS.length)]
+      });
+    }
+
+    function explode(x, y, primaryColor) {
+      const secondaryColor = primaryColor === COLORS[0] ? COLORS[1] : COLORS[0];
+      const count = Math.floor(randomRange(60, 85));
+      const isRing = Math.random() < 0.35; // 35% chance for a crisp ring burst
+
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + randomRange(-0.06, 0.06);
+        const speed = isRing
+          ? randomRange(0.85, 1.05)
+          : randomRange(0.22, 1.25);
+
+        const sparkColor = isRing
+          ? (i % 3 === 0 ? secondaryColor : primaryColor)
+          : (speed < 0.5 ? secondaryColor : primaryColor);
+
+        particles.push({
+          x,
+          y,
+          prevX: x,
+          prevY: y,
+          vx: Math.cos(angle) * speed * 1.45,
+          vy: Math.sin(angle) * speed * 0.82,
+          life: 1.0,
+          decay: randomRange(0.01, 0.016),
+          color: sparkColor,
+          isTrail: false
+        });
+      }
+    }
+
+    function update(elapsed, dtScale) {
+      if (elapsed < 5200 && elapsed - lastSpawn > randomRange(900, 1300)) {
+        spawnRocket();
+        lastSpawn = elapsed;
+      }
+
+      // Update rockets
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.x += r.vx * dtScale;
+        r.y += r.vy * dtScale;
+        r.vy += GRAVITY * 0.35 * dtScale;
+
+        if (r.y <= r.targetY || r.vy >= 0) {
+          explode(r.x, r.y, r.color);
+          rockets.splice(i, 1);
+        }
+      }
+
+      // Update particles & spawn short fading trails
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.prevX = p.x;
+        p.prevY = p.y;
+
+        if (!p.isTrail) {
+          p.vx *= Math.pow(DRAG, dtScale);
+          p.vy *= Math.pow(DRAG, dtScale);
+          p.vy += GRAVITY * dtScale;
+          p.x += p.vx * dtScale;
+          p.y += p.vy * dtScale;
+
+          if (p.life > 0.35 && Math.random() < 0.35) {
+            particles.push({
+              x: p.prevX,
+              y: p.prevY,
+              vx: 0,
+              vy: 0,
+              life: p.life * 0.55,
+              decay: 0.06,
+              color: p.color,
+              isTrail: true
+            });
+          }
+        }
+
+        p.life -= p.decay * dtScale;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    function render() {
+      const grid = Array.from({ length: ROWS }, () =>
+        Array.from({ length: COLS }, () => ({ char: " ", color: null, weight: -1 }))
+      );
+
+      // Draw rockets
+      for (const r of rockets) {
+        const gx = Math.round(r.x);
+        const gy = Math.round(r.y);
+        const tail = ["|", ":", "."];
+        tail.forEach((ch, idx) => {
+          const ty = gy + idx;
+          if (gx >= 0 && gx < COLS && ty >= 0 && ty < ROWS) {
+            grid[ty][gx] = { char: ch, color: r.color, weight: 2 };
+          }
+        });
+      }
+
+      // Draw particles (brighter/heavier chars take priority over faint trails)
+      for (const p of particles) {
+        const gx = Math.round(p.x);
+        const gy = Math.round(p.y);
+        if (gx >= 0 && gx < COLS && gy >= 0 && gy < ROWS) {
+          if (p.life < 0.25 && Math.random() < 0.25) continue; // Subtle twinkle
+
+          const charIndex = p.isTrail
+            ? Math.min(SPARK_CHARS.length - 1, Math.max(4, Math.floor((1 - p.life) * SPARK_CHARS.length)))
+            : Math.min(SPARK_CHARS.length - 1, Math.floor((1 - p.life) * SPARK_CHARS.length));
+
+          const weight = p.isTrail ? 0 : 1 + p.life;
+          if (weight >= grid[gy][gx].weight) {
+            grid[gy][gx] = {
+              char: SPARK_CHARS[charIndex],
+              color: p.color,
+              weight
+            };
+          }
+        }
+      }
+
+      // Batch consecutive spans of the same color for smoother rendering
+      let html = "";
+      for (let y = 0; y < ROWS; y++) {
+        let currentColor = null;
+        for (let x = 0; x < COLS; x++) {
+          const cell = grid[y][x];
+          if (cell.color !== currentColor) {
+            if (currentColor !== null) html += "</span>";
+            if (cell.color !== null) html += `<span style="color:${cell.color}">`;
+            currentColor = cell.color;
+          }
+          html += cell.char;
+        }
+        if (currentColor !== null) html += "</span>";
+        html += "\n";
+      }
+
+      display.innerHTML = html;
+    }
+
+    function loop(timestamp) {
+      if (!startTime) {
+        startTime = timestamp;
+        lastTimestamp = timestamp;
+        spawnRocket();
+      }
+
+      const elapsed = timestamp - startTime;
+      const dt = Math.min(timestamp - lastTimestamp, 50); // Clamp tab-switch spikes
+      const dtScale = dt / 16.67; // Normalize to 60fps
+      lastTimestamp = timestamp;
+
+      if (elapsed > DURATION_MS - 600) {
+        display.style.opacity = "0";
+      }
+
+      if (elapsed < DURATION_MS) {
+        update(elapsed, dtScale);
+        render();
+        requestAnimationFrame(loop);
+      } else {
+        display.innerHTML = "";
+      }
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
